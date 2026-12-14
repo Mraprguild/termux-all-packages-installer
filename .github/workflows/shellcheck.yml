@@ -23,6 +23,16 @@ jobs:
           bash install.sh --help
           bash install.sh --dry-run > /tmp/installer-dry-run.log
           grep -q 'Dry run complete' /tmp/installer-dry-run.log
+          ! grep -q 'root-repo' /tmp/installer-dry-run.log
+          bash install.sh --dry-run --storage --optional-repos --python-tools > /tmp/installer-full.log
+          grep -q 'termux-setup-storage' /tmp/installer-full.log
+          grep -q 'root-repo' /tmp/installer-full.log
+          grep -q 'pipx install yt-dlp' /tmp/installer-full.log
+          test "$(grep -c '• openssh
+      - name: Reject unknown arguments
+        run: |
+          if bash install.sh --not-a-real-option; then exit 1; fi
+ /tmp/installer-full.log)" -eq 1
       - name: Reject unknown arguments
         run: |
           if bash install.sh --not-a-real-option; then exit 1; fi

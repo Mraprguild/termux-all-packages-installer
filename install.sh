@@ -119,8 +119,7 @@ main() {
     printf 'Missing packages.list beside install.sh\n' >&2
     exit 1
   fi
-  local item section='' repo
-  local -a group=()
+  local item section=''
   if (( ! DRY_RUN )); then
     run_step 'Refresh package lists' pkg update -y || exit 1
     run_step 'Upgrade existing packages' pkg upgrade -y || exit 1

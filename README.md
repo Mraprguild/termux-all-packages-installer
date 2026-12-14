@@ -1,3 +1,38 @@
+## Bug-fix update — 2026-12-14
+
+The installer now validates that it runs in Termux, stops on update/upgrade errors,
+handles package installation failures explicitly, prints a truthful summary and
+keeps a troubleshooting log at `~/.mraprguild-installer/install.log`.
+
+### Install
+```bash
+pkg update -y
+pkg install -y git
+git clone https://github.com/Mraprguild/termux-all-packages-installer.git
+cd termux-all-packages-installer
+bash install.sh --dry-run
+bash install.sh
+```
+
+### Options
+```bash
+bash install.sh --help
+bash install.sh --storage
+bash install.sh --optional-repos
+bash install.sh --python-tools
+```
+
+The default installation does not request Android storage access or enable extra
+repositories. Python command-line applications are installed with pipx when requested.
+For Python libraries use a virtual environment, not `pip install --upgrade pip`
+against Termux's managed Python installation.
+
+This repository installs **selected essential packages**, not every package in Termux.
+If package installation fails, check the log and try `termux-change-repo`.
+Run the installer in a genuine Termux session, not Android's `/system/bin/sh`.
+
+---
+
 <p align="center">
   <img src="assets/banner.svg" alt="Mraprguild Termux All Packages Installer" width="100%" />
 </p>

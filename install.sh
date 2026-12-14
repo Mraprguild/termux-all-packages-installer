@@ -8,7 +8,6 @@ BLUE=$'\033[1;34m'; CYAN=$'\033[1;36m'; NC=$'\033[0m'
 FAILED_PACKAGES=()
 FAILED_PYTHON=()
 SUCCESS_COUNT=0
-SKIPPED_COUNT=0
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 LOG_DIR="${HOME:-/tmp}/.mraprguild-installer"
 LOG_FILE="$LOG_DIR/install.log"
@@ -45,6 +44,7 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     printf 'Error: run inside the official Termux shell (not Android sh, proot or a generic terminal).\n' >&2
     exit 1
   fi
+  umask 077
   mkdir -p "$LOG_DIR" || exit 1
   touch "$LOG_FILE" || exit 1
 fi
@@ -83,7 +83,6 @@ install_package() {
   else
     printf '%b\n' "${YELLOW}! failed: $item (see log)${NC}"
     FAILED_PACKAGES+=("$item")
-    SKIPPED_COUNT=$((SKIPPED_COUNT+1))
   fi
 }
 install_list() {
@@ -128,10 +127,11 @@ main() {
     run_step 'Upgrade existing packages' pkg upgrade -y
   fi
   if ((WITH_STORAGE)); then
-    if command -v termux-setup-storage >/dev/null 2>&1; then
-      run_step 'Request storage access' termux-setup-storage || true
+    if ((DRY_RUN)) || command -v termux-setup-storage >/dev/null 2>&1; then
+      run_step 'Request storage access' termux-setup-storage || FAILED_PACKAGES+=(storage-permission)
     else
       printf '%b\n' "${YELLOW}Storage utility unavailable.${NC}"
+      FAILED_PACKAGES+=(storage-permission)
     fi
   fi
   while IFS= read -r item || [[ -n "$item" ]]; do
@@ -143,17 +143,20 @@ main() {
     }
     [[ "$section" == 'python' ]] && continue
     if [[ "$section" == 'repos' ]]; then
-      ((WITH_OPTIONAL_REPOS)) && install_package "$item"
+      if ((WITH_OPTIONAL_REPOS)); then install_package "$item" || exit 1; fi
       continue
     fi
     install_package "$item" || exit 1
   done < "$SCRIPT_DIR/packages.list"
-  ((WITH_PYTHON)) && python_tools
+  if ((WITH_PYTHON)); then
+    python_tools || FAILED_PYTHON+=(pipx-setup)
+  fi
   printf '%b\n' "\n${CYAN}Installation summary${NC}"
   if ((DRY_RUN)); then printf 'Dry run complete. Nothing changed.\n'; return 0; fi
-  printf 'Installed or already present: %d\nFailed packages: %d\nLog: %s\n' "$SUCCESS_COUNT" "$SKIPPED_COUNT" "$LOG_FILE"
+  printf 'Installed or already present: %d\nFailed packages or steps: %d\nLog: %s\n' "$SUCCESS_COUNT" "${#FAILED_PACKAGES[@]}" "$LOG_FILE"
   if (("${#FAILED_PACKAGES[@]}" > 0)); then printf 'Failed: %s\n' "${FAILED_PACKAGES[*]}"; fi
   if (("${#FAILED_PYTHON[@]}" > 0)); then printf 'Failed pipx: %s\n' "${FAILED_PYTHON[*]}"; fi
-  if ((SKIPPED_COUNT > 0 || ${#FAILED_PYTHON[@]} > 0)); then return 1; fi
+  if ((${#FAILED_PACKAGES[@]} > 0 || ${#FAILED_PYTHON[@]} > 0)); then return 1; fi
+  return 0
 }
 main "$@"

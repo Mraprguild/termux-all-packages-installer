@@ -47,7 +47,7 @@ Run the installer in a genuine Termux session, not Android's `/system/bin/sh`.
   <img src="https://img.shields.io/badge/Termux-Ready-brightgreen?style=for-the-badge&logo=android" />
   <img src="https://img.shields.io/badge/Author-Mraprguild-red?style=for-the-badge&logo=github" />
   <img src="https://img.shields.io/badge/Shell-Bash-blue?style=for-the-badge&logo=gnubash" />
-  <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/License-Mixed-yellow?style=for-the-badge" />
 </p>
 
 <p align="center">
@@ -126,6 +126,7 @@ termux-all-packages-installer/
 ├── packages.list
 ├── README.md
 ├── LICENSE
+├── LICENSE-MIT
 └── .gitignore
 ```
 
@@ -380,4 +381,6 @@ GitHub: `https://github.com/Mraprguild`
 
 ## 📜 License
 
-MIT License
+Copyright © 2026 MRAPRGUILD.
+
+New MRAPRGUILD-owned material first released under the [Restricted License](LICENSE) is subject to its terms. Previously MIT-licensed material, including unchanged portions, remains under the [MIT License](LICENSE-MIT). Third-party packages retain their own licenses. Existing MIT rights are not revoked.

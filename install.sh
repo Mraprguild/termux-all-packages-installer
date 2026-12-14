@@ -1,204 +1,159 @@
-#!/data/data/com.termux/files/usr/bin/bash
-# =========================================================
-# Mraprguild Termux All Essential Packages Installer
-# Author : Mraprguild
-# GitHub : https://github.com/Mraprguild
-# Purpose: Safe Termux essential packages installer
-# =========================================================
-
+#!/usr/bin/env bash
+# MRAPRGUILD Termux All Essential Packages Installer
+# Designed for the official Termux environment, not Android's system shell.
 set -uo pipefail
 
-RED='\033[1;31m'
-GREEN='\033[1;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[1;34m'
-MAGENTA='\033[1;35m'
-CYAN='\033[1;36m'
-WHITE='\033[1;37m'
-DIM='\033[2m'
-NC='\033[0m'
-
+RED=$'\033[1;31m'; GREEN=$'\033[1;32m'; YELLOW=$'\033[1;33m'
+BLUE=$'\033[1;34m'; CYAN=$'\033[1;36m'; NC=$'\033[0m'
 FAILED_PACKAGES=()
-INSTALLED_GROUPS=0
+FAILED_PYTHON=()
+SUCCESS_COUNT=0
+SKIPPED_COUNT=0
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+LOG_DIR="${HOME:-/tmp}/.mraprguild-installer"
+LOG_FILE="$LOG_DIR/install.log"
+DRY_RUN=0
+WITH_PYTHON=0
+WITH_OPTIONAL_REPOS=0
+WITH_STORAGE=0
 
-sleep_fast() { sleep 0.03; }
-
-line() {
-  echo -e "${DIM}────────────────────────────────────────────────────────────${NC}"
+usage() {
+  cat <<'HELP'
+Usage: bash install.sh [options]
+  --dry-run          Print the plan without making changes
+  --python-tools     Also install selected pip applications (via pipx)
+  --optional-repos   Enable root-repo and x11-repo
+  --storage          Request Android shared-storage permission
+  -h, --help         Show this message
+No flags: install essential Termux packages only.
+HELP
 }
+while (($#)); do
+  case "$1" in
+    --dry-run) DRY_RUN=1 ;;
+    --python-tools) WITH_PYTHON=1 ;;
+    --optional-repos) WITH_OPTIONAL_REPOS=1 ;;
+    --storage) WITH_STORAGE=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
 
-slow_print() {
-  local text="$1"
-  local i
-  for ((i=0; i<${#text}; i++)); do
-    printf "%s" "${text:$i:1}"
-    sleep_fast
-  done
-  printf "\n"
-}
-
-spinner() {
-  local pid=$1
-  local message="$2"
-  local spin='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
-  local i=0
-  while kill -0 "$pid" 2>/dev/null; do
-    i=$(( (i+1) % ${#spin} ))
-    printf "\r${CYAN}%s${NC} %s" "${spin:$i:1}" "$message"
-    sleep 0.1
-  done
-  printf "\r${GREEN}✓${NC} %s\n" "$message"
-}
-
-banner() {
-  clear
-  echo -e "${CYAN}"
-  cat <<'EOF'
-███╗   ███╗██████╗  █████╗ ██████╗ ██████╗  ██████╗ ██╗   ██╗██╗██╗     ██████╗
-████╗ ████║██╔══██╗██╔══██╗██╔══██╗██╔══██╗██╔════╝ ██║   ██║██║██║     ██╔══██╗
-██╔████╔██║██████╔╝███████║██████╔╝██████╔╝██║  ███╗██║   ██║██║██║     ██║  ██║
-██║╚██╔╝██║██╔══██╗██╔══██║██╔═══╝ ██╔══██╗██║   ██║██║   ██║██║██║     ██║  ██║
-██║ ╚═╝ ██║██║  ██║██║  ██║██║     ██║  ██║╚██████╔╝╚██████╔╝██║███████╗██████╔╝
-╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝     ╚═╝  ╚═╝ ╚═════╝  ╚═════╝ ╚═╝╚══════╝╚═════╝
-EOF
-  echo -e "${NC}"
-  echo -e "${GREEN}⚡ Termux All Essential Packages Installer${NC}"
-  echo -e "${YELLOW}Safe package collection for coding, web, network, media and Linux tools${NC}"
-  line
-}
-
-check_termux() {
-  if [ ! -d "/data/data/com.termux/files/usr" ]; then
-    echo -e "${RED}This script is designed for Termux only.${NC}"
+if [[ "$DRY_RUN" -eq 0 ]]; then
+  if [[ -z "${PREFIX:-}" || "$PREFIX" != /data/data/com.termux/files/usr || ! -x "$PREFIX/bin/pkg" ]]; then
+    printf 'Error: run inside the official Termux shell (not Android sh, proot or a generic terminal).\n' >&2
     exit 1
   fi
-}
+  mkdir -p "$LOG_DIR" || exit 1
+  touch "$LOG_FILE" || exit 1
+fi
 
+banner() {
+  printf '%b\n' "${CYAN}╔════════════════════════════════════════════╗"
+  printf '%b\n' "║     MRAPRGUILD • TERMUX INSTALLER          ║"
+  printf '%b\n' "╚════════════════════════════════════════════╝${NC}"
+}
 run_step() {
-  local title="$1"
-  shift
-  echo -e "\n${BLUE}▶ ${title}${NC}"
-  "$@" &
-  local pid=$!
-  spinner "$pid" "$title"
-  wait "$pid"
-  return $?
-}
-
-safe_pkg_install() {
-  local package="$1"
-  printf "${CYAN}Installing:${NC} %-22s" "$package"
-  if pkg install -y "$package" >/dev/null 2>&1; then
-    echo -e "${GREEN}OK${NC}"
+  local label="$1"; shift
+  printf '%b\n' "${BLUE}▶ $label${NC}"
+  if ((DRY_RUN)); then printf '  DRY RUN:'; printf ' %q' "$@"; printf '\n'; return 0; fi
+  if "$@" >>"$LOG_FILE" 2>&1; then
+    printf '%b\n' "${GREEN}✓ $label${NC}"
   else
-    echo -e "${YELLOW}SKIPPED${NC}"
-    FAILED_PACKAGES+=("$package")
+    printf '%b\n' "${RED}✗ $label failed. See $LOG_FILE${NC}" >&2
+    return 1
   fi
 }
-
-install_group() {
-  local group_name="$1"
-  shift
-  local packages=("$@")
-  echo -e "\n${MAGENTA}╭─ ${group_name}${NC}"
-  echo -e "${MAGENTA}╰─ Packages: ${#packages[@]}${NC}"
-  line
-  local pkg_name
-  for pkg_name in "${packages[@]}"; do
-    safe_pkg_install "$pkg_name"
-  done
-  INSTALLED_GROUPS=$((INSTALLED_GROUPS + 1))
-}
-
-summary() {
-  line
-  echo -e "${GREEN}✅ Installation finished.${NC}"
-  echo -e "${CYAN}Groups processed:${NC} ${INSTALLED_GROUPS}"
-  if [ ${#FAILED_PACKAGES[@]} -gt 0 ]; then
-    echo -e "${YELLOW}Skipped/unavailable packages:${NC} ${FAILED_PACKAGES[*]}"
-    echo -e "${DIM}Reason: package unavailable on mirror, repo not enabled, or temporary network issue.${NC}"
-  else
-    echo -e "${GREEN}All selected packages installed successfully.${NC}"
+install_package() {
+  local item="$1"
+  if [[ ! "$item" =~ ^[a-zA-Z0-9][a-zA-Z0-9+._-]*$ ]]; then
+    printf 'Invalid package name: %s\n' "$item" >&2
+    return 2
   fi
-  echo
-  echo -e "${WHITE}Test commands:${NC}"
-  echo "  neofetch"
-  echo "  python --version"
-  echo "  node --version"
-  echo "  php -v"
-  echo "  nginx -v"
-  echo "  proot-distro list"
-  echo "  ffmpeg -version"
-  echo
-  echo -e "${YELLOW}Restart Termux for best result.${NC}"
+  if ((DRY_RUN)); then printf '  • %s\n' "$item"; return 0; fi
+  if dpkg-query -W -f='${Status}' "$item" 2>/dev/null | grep -q '^install ok installed$'; then
+    printf '%b\n' "${GREEN}✓ already installed: $item${NC}"
+    SUCCESS_COUNT=$((SUCCESS_COUNT+1))
+    return 0
+  fi
+  if pkg install -y "$item" >>"$LOG_FILE" 2>&1; then
+    printf '%b\n' "${GREEN}✓ installed: $item${NC}"
+    SUCCESS_COUNT=$((SUCCESS_COUNT+1))
+  else
+    printf '%b\n' "${YELLOW}! failed: $item (see log)${NC}"
+    FAILED_PACKAGES+=("$item")
+    SKIPPED_COUNT=$((SKIPPED_COUNT+1))
+  fi
 }
-
-main() {
-  banner
-  check_termux
-  slow_print "Starting Mraprguild Termux setup..."
-
-  run_step "Updating package index" pkg update -y || true
-  run_step "Upgrading installed packages" pkg upgrade -y || true
-
-  echo -e "\n${BLUE}▶ Storage permission${NC}"
-  termux-setup-storage || echo -e "${YELLOW}Storage permission skipped. Run termux-setup-storage later if needed.${NC}"
-
-  CORE_PACKAGES=(
-    git wget curl nano vim micro less tree neofetch figlet toilet
-    openssh openssl-tool termux-api jq bc htop tmux screen
-  )
-
-  DEVELOPMENT_PACKAGES=(
-    python python-pip nodejs php ruby clang make cmake pkg-config
-    autoconf automake libtool binutils gdb
-  )
-
-  WEB_PACKAGES=(
-    apache2 nginx mariadb sqlite php-apache
-  )
-
-  NETWORK_PACKAGES=(
-    nmap dnsutils whois traceroute net-tools iproute2 openssh
-  )
-
-  ARCHIVE_PACKAGES=(
-    zip unzip tar gzip bzip2 xz-utils p7zip unrar
-  )
-
-  MEDIA_PACKAGES=(
-    ffmpeg imagemagick exiftool
-  )
-
-  LINUX_PACKAGES=(
-    proot proot-distro
-  )
-
-  OPTIONAL_REPOS=(
-    root-repo x11-repo
-  )
-
-  install_group "Core Tools" "${CORE_PACKAGES[@]}"
-  install_group "Developer Tools" "${DEVELOPMENT_PACKAGES[@]}"
-  install_group "Web Server Tools" "${WEB_PACKAGES[@]}"
-  install_group "Network Tools" "${NETWORK_PACKAGES[@]}"
-  install_group "Archive Tools" "${ARCHIVE_PACKAGES[@]}"
-  install_group "Media Tools" "${MEDIA_PACKAGES[@]}"
-  install_group "Linux / Proot Tools" "${LINUX_PACKAGES[@]}"
-  install_group "Optional Repositories" "${OPTIONAL_REPOS[@]}"
-
-  echo -e "\n${BLUE}▶ Python tools${NC}"
-  python -m pip install --upgrade pip setuptools wheel >/dev/null 2>&1 || true
-  for pip_tool in requests flask rich colorama yt-dlp speedtest-cli; do
-    printf "${CYAN}pip install:${NC} %-20s" "$pip_tool"
-    if python -m pip install --upgrade "$pip_tool" >/dev/null 2>&1; then
-      echo -e "${GREEN}OK${NC}"
+install_list() {
+  local category="$1"; shift
+  local item
+  printf '%b\n' "\n${CYAN}[$category]${NC}"
+  for item in "$@"; do install_package "$item" || return 1; done
+}
+python_tools() {
+  local item
+  run_step 'Install pipx and Python build tools' pkg install -y pipx python || return 1
+  # Termux's Python is externally managed: avoid upgrading pip via pip.
+  for item in yt-dlp speedtest-cli; do
+    if ((DRY_RUN)); then printf '  pipx install %s\n' "$item"; continue; fi
+    if pipx install "$item" >>"$LOG_FILE" 2>&1; then
+      printf '%b\n' "${GREEN}✓ pipx: $item${NC}"
     else
-      echo -e "${YELLOW}SKIPPED${NC}"
+      FAILED_PYTHON+=("$item")
+      printf '%b\n' "${YELLOW}! pipx failed: $item${NC}"
     fi
   done
-
-  summary
+  cat <<'NOTE'
+Python libraries (requests, flask, rich, colorama):
+  Create an isolated environment:
+    python -m venv ~/.venvs/mraprguild
+    source ~/.venvs/mraprguild/bin/activate
+    pip install requests flask rich colorama
+NOTE
 }
-
+main() {
+  banner
+  if [[ ! -r "$SCRIPT_DIR/packages.list" ]]; then
+    printf 'Missing packages.list beside install.sh\n' >&2
+    exit 1
+  fi
+  local item section=''
+  if (( ! DRY_RUN )); then
+    run_step 'Refresh package lists' pkg update -y || exit 1
+    run_step 'Upgrade existing packages' pkg upgrade -y || exit 1
+  else
+    run_step 'Refresh package lists' pkg update -y
+    run_step 'Upgrade existing packages' pkg upgrade -y
+  fi
+  if ((WITH_STORAGE)); then
+    if command -v termux-setup-storage >/dev/null 2>&1; then
+      run_step 'Request storage access' termux-setup-storage || true
+    else
+      printf '%b\n' "${YELLOW}Storage utility unavailable.${NC}"
+    fi
+  fi
+  while IFS= read -r item || [[ -n "$item" ]]; do
+    item="${item%$'\r'}"
+    [[ -z "$item" || "$item" =~ ^[[:space:]]*# ]] && {
+      if [[ "$item" == '# Optional Termux repositories' ]]; then section='repos';
+      elif [[ "$item" == '# Python tools installed through pip' ]]; then section='python'; fi
+      continue
+    }
+    [[ "$section" == 'python' ]] && continue
+    if [[ "$section" == 'repos' ]]; then
+      ((WITH_OPTIONAL_REPOS)) && install_package "$item"
+      continue
+    fi
+    install_package "$item" || exit 1
+  done < "$SCRIPT_DIR/packages.list"
+  ((WITH_PYTHON)) && python_tools
+  printf '%b\n' "\n${CYAN}Installation summary${NC}"
+  if ((DRY_RUN)); then printf 'Dry run complete. Nothing changed.\n'; return 0; fi
+  printf 'Installed or already present: %d\nFailed packages: %d\nLog: %s\n' "$SUCCESS_COUNT" "$SKIPPED_COUNT" "$LOG_FILE"
+  if (("${#FAILED_PACKAGES[@]}" > 0)); then printf 'Failed: %s\n' "${FAILED_PACKAGES[*]}"; fi
+  if (("${#FAILED_PYTHON[@]}" > 0)); then printf 'Failed pipx: %s\n' "${FAILED_PYTHON[*]}"; fi
+  if ((SKIPPED_COUNT > 0 || ${#FAILED_PYTHON[@]} > 0)); then return 1; fi
+}
 main "$@"

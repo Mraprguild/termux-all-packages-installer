@@ -81,10 +81,10 @@ It is built for users who want a fresh Termux environment for:
 | Feature | Details |
 |---|---|
 | ✅ One command installer | Clone and run the project with a single command |
-| ✅ Animated terminal UI | Color banner, spinner, status lines and clean summary |
+| ✅ Animated terminal UI | Color banner, status lines and clean summary |
 | ✅ Safe package groups | Installs useful groups instead of dangerous full repository install |
 | ✅ Error tolerant | Skips unavailable packages and continues setup |
-| ✅ Storage setup | Runs `termux-setup-storage` |
+| ✅ Storage setup | Optional via `--storage` |
 | ✅ Developer ready | Python, Node.js, PHP, Ruby, Clang, Make, CMake |
 | ✅ Web server ready | Apache, Nginx, MariaDB, SQLite, PHP Apache module |
 | ✅ Media tools | FFmpeg, ImageMagick, ExifTool |
@@ -164,7 +164,7 @@ apache2 nginx mariadb sqlite php-apache
 Network testing and diagnostics.
 
 ```text
-nmap dnsutils whois traceroute net-tools iproute2 openssh
+nmap dnsutils whois traceroute net-tools iproute2
 ```
 
 ### 5. Archive Tools
@@ -193,7 +193,7 @@ proot proot-distro
 
 ### 8. Python Tools
 
-Installed with `pip`.
+Optional CLI apps via pipx; libraries in a virtual environment.
 
 ```text
 requests flask rich colorama yt-dlp speedtest-cli
@@ -245,7 +245,7 @@ http://127.0.0.1:8080
 ### Start MariaDB
 
 ```bash
-mysqld_safe -u root &
+mariadbd-safe &
 ```
 
 ---
@@ -277,7 +277,7 @@ proot-distro login ubuntu
 This project includes three animation layers:
 
 1. **GitHub README animation** using SVG banner and terminal preview.
-2. **Termux terminal animation** using spinner/status animation inside `install.sh`.
+2. **Termux terminal animation** using colored status messages inside `install.sh`.
 3. **Branded ASCII banner** for Mraprguild inside the installer.
 
 The installer uses colors, icons and status indicators:
@@ -348,7 +348,7 @@ Then allow storage permission from Android settings.
 
 ### Play Store Termux problem
 
-Use Termux from F-Droid or GitHub releases. The Play Store version is outdated.
+Use Termux from F-Droid or GitHub releases. Use a supported Termux distribution and matching add-ons; do not mix signing sources.
 
 ### Slow download speed
 

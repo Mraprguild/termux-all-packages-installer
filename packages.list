@@ -52,7 +52,6 @@ whois
 traceroute
 net-tools
 iproute2
-openssh
 
 # Archive Tools
 zip
